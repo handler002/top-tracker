@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>The Odin Project — Progress &amp; Finish Estimator</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <div>
+        <h1>The Odin Project Tracker</h1>
+        <p class="subtitle">Track your lessons &amp; projects and estimate when you'll finish.</p>
+      </div>
+      <div class="path-picker">
+        <label for="path-select">Learning Path</label>
+        <select id="path-select">
+          <option value="foundations">Foundations Only</option>
+          <option value="full-stack-javascript" selected>Full Stack JavaScript (incl. Foundations)</option>
+          <option value="full-stack-rails">Full Stack Ruby on Rails (incl. Foundations)</option>
+        </select>
+      </div>
+    </header>
+
+    <section class="card summary-card" aria-label="Progress and finish date summary">
+      <div class="summary-grid">
+        <div class="stat-box stat-highlight">
+          <span class="stat-label">Estimated Finish Date</span>
+          <strong class="stat-value" id="finish-date">—</strong>
+          <span class="stat-sub" id="finish-sub">Set your weekly hours below</span>
+        </div>
+
+        <div class="stat-box">
+          <span class="stat-label">Overall Progress</span>
+          <strong class="stat-value" id="progress-percent">0%</strong>
+          <div class="progress-bar" aria-hidden="true">
+            <div class="progress-fill" id="overall-bar"></div>
+          </div>
+          <span class="stat-sub" id="progress-counts">0 / 0 items · 0 / 0 hrs</span>
+        </div>
+
+        <div class="stat-box">
+          <span class="stat-label">Next Milestone</span>
+          <strong class="stat-value milestone-title" id="milestone-name">—</strong>
+          <span class="stat-sub" id="milestone-sub">—</span>
+        </div>
+      </div>
+
+      <div class="pace-controls">
+        <div class="control-group">
+          <label for="hours-per-week">Study hours / week</label>
+          <div class="hours-input-row">
+            <input
+              type="number"
+              id="hours-per-week"
+              min="0.5"
+              max="80"
+              step="0.5"
+              value="10"
+            >
+            <div class="preset-buttons" role="group" aria-label="Quick weekly hour presets">
+              <button type="button" class="preset-btn" data-hours="5">5h</button>
+              <button type="button" class="preset-btn" data-hours="10">10h</button>
+              <button type="button" class="preset-btn" data-hours="15">15h</button>
+              <button type="button" class="preset-btn" data-hours="20">20h</button>
+              <button type="button" class="preset-btn" data-hours="30">30h</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <label for="days-per-week">Study days / week</label>
+          <select id="days-per-week">
+            <option value="7">7 days / week (every day)</option>
+            <option value="6">6 days / week</option>
+            <option value="5" selected>5 days / week</option>
+            <option value="4">4 days / week</option>
+            <option value="3">3 days / week</option>
+            <option value="2">2 days / week</option>
+            <option value="1">1 day / week</option>
+          </select>
+        </div>
+
+        <div class="control-group">
+          <label for="speed-factor">Experience pace</label>
+          <select id="speed-factor">
+            <option value="1.25">Learning from scratch (1.25× est. hrs)</option>
+            <option value="1">Standard pace (1.0× est. hrs)</option>
+            <option value="0.8">Prior coding experience (0.8× est. hrs)</option>
+          </select>
+        </div>
+
+        <div class="control-group">
+          <label for="start-date">Started on</label>
+          <input type="date" id="start-date">
+        </div>
+      </div>
+
+      <p class="pace-note" id="pace-note"></p>
+      <p class="actual-pace-note" id="actual-pace-note" hidden></p>
+    </section>
+
+    <section class="card daily-card" aria-label="Daily study target">
+      <div class="section-header daily-header">
+        <div>
+          <h2>Today's Daily Target</h2>
+          <p class="daily-summary" id="daily-summary">—</p>
+        </div>
+        <div class="daily-meta">
+          <span class="daily-budget-pill" id="daily-budget-pill">2h / study day</span>
+          <button
+            type="button"
+            class="text-btn"
+            id="clear-today-btn"
+            title="Keep all checkmarks, but clear today's log so your next lessons show up for today"
+            hidden
+          >Reset today's log</button>
+        </div>
+      </div>
+      <div class="progress-bar daily-progress-bar" aria-hidden="true">
+        <div class="progress-fill" id="daily-bar"></div>
+      </div>
+      <div class="undo-banner" id="undo-banner" hidden>
+        <span id="undo-banner-text"></span>
+        <div class="undo-banner-actions">
+          <button type="button" class="text-btn" id="undo-action-btn">Undo</button>
+          <button type="button" class="text-btn undo-dismiss" id="undo-dismiss-btn">Dismiss</button>
+        </div>
+      </div>
+      <ul class="item-list daily-list" id="daily-list"></ul>
+      <p class="daily-footnote" id="daily-footnote"></p>
+    </section>
+
+    <section class="card" aria-label="Course roadmap">
+      <div class="section-header">
+        <h2>Course Roadmap</h2>
+        <span class="hint-text">Click a course to jump to its checklist</span>
+      </div>
+      <div class="roadmap-list" id="roadmap-list"></div>
+    </section>
+
+    <section class="card" aria-label="Curriculum checklist">
+      <div class="checklist-toolbar">
+        <h2>Lessons &amp; Projects</h2>
+        <div class="toolbar-controls">
+          <input
+            type="search"
+            id="search-input"
+            placeholder="Search lessons or projects..."
+            aria-label="Search lessons or projects"
+          >
+          <div class="filter-tabs" role="group" aria-label="Filter items">
+            <button type="button" class="filter-btn active" data-filter="all">All</button>
+            <button type="button" class="filter-btn" data-filter="remaining">Remaining</button>
+            <button type="button" class="filter-btn" data-filter="projects">Projects</button>
+            <button type="button" class="filter-btn" data-filter="done">Done</button>
+          </div>
+          <button type="button" class="text-btn" id="toggle-expand-all">Expand all</button>
+        </div>
+      </div>
+
+      <div id="curriculum-list" class="curriculum-list"></div>
+      <p id="empty-state" class="empty-state" hidden>No lessons or projects match your filter.</p>
+    </section>
+
+    <footer class="footer">
+      <span class="save-status" id="save-status">Saved locally in your browser</span>
+      <div class="footer-actions">
+        <button type="button" class="secondary-btn" id="export-btn">Export Backup</button>
+        <label class="secondary-btn file-label">
+          Import Backup
+          <input type="file" id="import-input" accept="application/json" hidden>
+        </label>
+        <button type="button" class="danger-btn" id="reset-btn">Reset Progress</button>
+      </div>
+    </footer>
+  </div>
+
+  <script src="curriculum.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
