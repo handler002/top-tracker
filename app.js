@@ -26,6 +26,16 @@
     undoDismissBtn: document.getElementById('undo-dismiss-btn'),
     dailyList: document.getElementById('daily-list'),
     dailyFootnote: document.getElementById('daily-footnote'),
+    activityTodayRing: document.getElementById('activity-today-ring'),
+    activityTitle: document.getElementById('activity-title'),
+    activityEditTitleBtn: document.getElementById('activity-edit-title-btn'),
+    activityStreak: document.getElementById('activity-streak'),
+    activityBest: document.getElementById('activity-best'),
+    activityRate: document.getElementById('activity-rate'),
+    heatmapWrap: document.getElementById('heatmap-wrap'),
+    heatmapTooltip: document.getElementById('heatmap-tooltip'),
+    heatmapMonths: document.getElementById('heatmap-months'),
+    heatmapGrid: document.getElementById('heatmap-grid'),
     roadmapList: document.getElementById('roadmap-list'),
     curriculumList: document.getElementById('curriculum-list'),
     emptyState: document.getElementById('empty-state'),
@@ -154,6 +164,7 @@
       daysPerWeek: 5,
       speedFactor: 1.25,
       startDate: today,
+      activityTitle: 'the-odin-project-daily-task',
       completed: {},
       itemLogs: {},
       completedToday: { date: today, ids: {} },
@@ -180,6 +191,9 @@
         daysPerWeek: Number.isInteger(savedDays) && savedDays >= 1 && savedDays <= 7 ? savedDays : defaults.daysPerWeek,
         speedFactor: [0.8, 1, 1.25].includes(Number(parsed.speedFactor)) ? Number(parsed.speedFactor) : defaults.speedFactor,
         startDate: parsed.startDate === '' ? '' : (parseLocalDate(parsed.startDate) ? parsed.startDate : defaults.startDate),
+        activityTitle: typeof parsed.activityTitle === 'string' && parsed.activityTitle.trim()
+          ? parsed.activityTitle.trim().slice(0, 60)
+          : defaults.activityTitle,
         completed: sanitizeCompletedMap(parsed.completed),
         itemLogs: sanitizeItemLogs(parsed.itemLogs),
         completedToday: validToday,
@@ -439,7 +453,7 @@
 
     const toInput = document.createElement('input');
     toInput.type = 'date';
-    toInput.className = 'inline-date-input';
+    toInput.className = 'inline-date-input inline-date-to';
     toInput.max = todayISO;
     toInput.value = toISODate(maxDate);
     toInput.setAttribute('aria-label', `Completion date for ${item.title}`);
@@ -467,7 +481,7 @@
     if (!showRange) {
       const rangeToggleBtn = document.createElement('button');
       rangeToggleBtn.type = 'button';
-      rangeToggleBtn.className = 'inline-date-btn';
+      rangeToggleBtn.className = 'inline-date-btn inline-date-range-toggle';
       rangeToggleBtn.textContent = 'Range';
       rangeToggleBtn.title = 'Set start and end dates for multi-day work';
       rangeToggleBtn.addEventListener('click', () => {
@@ -481,7 +495,8 @@
 
     const commitRange = () => {
       const toISO = toInput.value;
-      const fromISO = showRange ? (fromInput.value || toISO) : toISO;
+      let fromISO = showRange ? (fromInput.value || toISO) : toISO;
+      if (fromISO > toISO) fromISO = toISO;
       updateItemCompletionRange(item.id, fromISO, toISO, estHours);
     };
 
@@ -1107,6 +1122,201 @@
       `${formatHours(metrics.dailyHours)}/day · ~${metrics.studyDaysRemaining} study days left (${itemsRemaining} items remaining).`;
   }
 
+  function buildAllActivityByDate(todayStart) {
+    const hoursByDate = {};
+    const seenIds = new Set();
+    const factor = state.speedFactor;
+    const todayISO = toISODate(todayStart);
+
+    Object.values(TOP_COURSES).forEach((course) => {
+      course.sections.forEach((sec) => {
+        sec.items.forEach((item) => {
+          if (seenIds.has(item.id)) return;
+          seenIds.add(item.id);
+          const estHours = item.hours * factor;
+          const logs = state.itemLogs[item.id] || {};
+          let loggedSum = 0;
+
+          Object.entries(logs).forEach(([dateStr, hrs]) => {
+            const d = parseLocalDate(dateStr);
+            const val = Number(hrs);
+            if (d && d <= todayStart && val > 0) {
+              hoursByDate[dateStr] = (hoursByDate[dateStr] || 0) + val;
+              loggedSum += val;
+            }
+          });
+
+          if (state.completed[item.id]) {
+            const completedDate = getCompletedDate(item.id);
+            const unloggedRemainder = Math.max(0, estHours - loggedSum);
+            if (completedDate && completedDate <= todayStart && unloggedRemainder > 0) {
+              const iso = toISODate(completedDate);
+              hoursByDate[iso] = (hoursByDate[iso] || 0) + unloggedRemainder;
+            } else if (state.completedToday.ids[item.id] && unloggedRemainder > 0) {
+              hoursByDate[todayISO] = (hoursByDate[todayISO] || 0) + unloggedRemainder;
+            }
+          }
+        });
+      });
+    });
+
+    return hoursByDate;
+  }
+
+  function computeActivityStats(hoursByDate, todayStart, daysPerWeek) {
+    const activeDates = Object.keys(hoursByDate)
+      .filter((d) => hoursByDate[d] > 0)
+      .sort();
+
+    let currentStreak = 0;
+    let cursor = todayStart;
+    if (!(hoursByDate[toISODate(cursor)] > 0)) {
+      cursor = addDays(todayStart, -1);
+    }
+    while (hoursByDate[toISODate(cursor)] > 0) {
+      currentStreak += 1;
+      cursor = addDays(cursor, -1);
+    }
+
+    let bestStreak = 0;
+    let run = 0;
+    let prevDate = null;
+    activeDates.forEach((iso) => {
+      const dt = parseLocalDate(iso);
+      if (!dt) return;
+      if (prevDate && Math.round((dt - prevDate) / 86400000) === 1) {
+        run += 1;
+      } else {
+        run = 1;
+      }
+      if (run > bestStreak) bestStreak = run;
+      prevDate = dt;
+    });
+
+    let consistencyPct = 0;
+    let consistencyDetail = 'No study days logged yet';
+    if (activeDates.length > 0) {
+      const earliestActive = parseLocalDate(activeDates[0]);
+      const startParsed = parseLocalDate(state.startDate);
+      let baseline = startParsed && startParsed <= todayStart ? startParsed : earliestActive;
+      if (earliestActive < baseline) baseline = earliestActive;
+      const totalSpanDays = Math.floor((todayStart - baseline) / 86400000) + 1;
+      const expectedDays = Math.max(1, Math.round(totalSpanDays * (daysPerWeek / 7)));
+      consistencyPct = Math.min(100, Math.round((activeDates.length / expectedDays) * 100));
+      consistencyDetail = `Studied ${activeDates.length} day${activeDates.length === 1 ? '' : 's'} out of ~${expectedDays} scheduled since ${formatDate(baseline)}`;
+    }
+
+    return { currentStreak, bestStreak, consistencyPct, consistencyDetail };
+  }
+
+  function renderActivityHeatmap(metrics) {
+    const todayStart = metrics.todayStart;
+    const todayISO = toISODate(todayStart);
+    const hoursByDate = buildAllActivityByDate(todayStart);
+    const stats = computeActivityStats(hoursByDate, todayStart, metrics.daysPerWeek);
+
+    els.activityTitle.textContent = state.activityTitle || 'the-odin-project-daily-task';
+
+    const todayDone = !metrics.totalItems
+      ? false
+      : (metrics.goalReachedToday || (hoursByDate[todayISO] || 0) >= metrics.dailyHours - 0.01);
+    els.activityTodayRing.classList.toggle('is-done', todayDone);
+    els.activityTodayRing.textContent = todayDone ? '✓' : '';
+    els.activityTodayRing.title = todayDone
+      ? "Today's study goal reached!"
+      : "Jump to Today's Daily Target";
+
+    els.activityStreak.classList.toggle('is-active', stats.currentStreak > 0);
+    els.activityStreak.textContent = stats.currentStreak > 0
+      ? `${stats.currentStreak} day streak`
+      : 'No streak';
+    els.activityBest.textContent = `Best: ${stats.bestStreak}`;
+    els.activityRate.textContent = `${stats.consistencyPct}%`;
+    els.activityRate.title = stats.consistencyDetail;
+
+    const currentWeekSunday = addDays(todayStart, -todayStart.getDay());
+    const gridStart = addDays(currentWeekSunday, -52 * 7);
+    const totalWeeks = 53;
+
+    els.heatmapMonths.innerHTML = '';
+    els.heatmapGrid.innerHTML = '';
+    els.heatmapTooltip.hidden = true;
+
+    let lastLabelCol = -4;
+    for (let w = 0; w < totalWeeks; w += 1) {
+      const monthCell = document.createElement('span');
+      monthCell.className = 'heatmap-month-label';
+
+      let monthLabel = '';
+      for (let d = 0; d < 7; d += 1) {
+        const cellDate = addDays(gridStart, w * 7 + d);
+        if (cellDate > todayStart) continue;
+        if (cellDate.getDate() === 1) {
+          monthLabel = cellDate.toLocaleDateString(undefined, { month: 'short' });
+          break;
+        }
+      }
+      if (monthLabel && w - lastLabelCol >= 3) {
+        monthCell.textContent = monthLabel;
+        lastLabelCol = w;
+      }
+      els.heatmapMonths.appendChild(monthCell);
+
+      for (let d = 0; d < 7; d += 1) {
+        const cellDate = addDays(gridStart, w * 7 + d);
+        const cell = document.createElement('button');
+        cell.type = 'button';
+        cell.className = 'heatmap-cell';
+
+        if (cellDate > todayStart) {
+          cell.classList.add('is-empty-slot');
+          cell.tabIndex = -1;
+          cell.setAttribute('aria-hidden', 'true');
+          els.heatmapGrid.appendChild(cell);
+          continue;
+        }
+
+        const iso = toISODate(cellDate);
+        const hrs = hoursByDate[iso] || 0;
+        let level = 0;
+        if (hrs > 0) {
+          if (hrs >= metrics.dailyHours - 0.01) level = 3;
+          else if (hrs >= metrics.dailyHours * 0.6) level = 2;
+          else level = 1;
+        }
+
+        if (level > 0) cell.classList.add(`level-${level}`);
+        if (iso === todayISO) cell.classList.add('is-today');
+
+        cell.dataset.date = iso;
+        const label = hrs > 0
+          ? `${formatDate(cellDate)} · ${formatHours(hrs)}`
+          : formatDate(cellDate);
+        cell.setAttribute('aria-label', label);
+
+        const showTooltip = () => {
+          els.heatmapTooltip.textContent = label;
+          els.heatmapTooltip.hidden = false;
+          const leftPx = Math.max(46, Math.min(34 + w * 15 + 6, 34 + 52 * 15 - 38));
+          const topPx = 20 + d * 15 - 6;
+          els.heatmapTooltip.style.left = `${leftPx}px`;
+          els.heatmapTooltip.style.top = `${topPx}px`;
+        };
+
+        const hideTooltip = () => {
+          els.heatmapTooltip.hidden = true;
+        };
+
+        cell.addEventListener('mouseenter', showTooltip);
+        cell.addEventListener('focus', showTooltip);
+        cell.addEventListener('mouseleave', hideTooltip);
+        cell.addEventListener('blur', hideTooltip);
+
+        els.heatmapGrid.appendChild(cell);
+      }
+    }
+  }
+
   function renderRoadmap(metrics) {
     els.roadmapList.innerHTML = '';
 
@@ -1445,6 +1655,7 @@
     syncControls(courses);
     renderSummary(metrics);
     renderDailyTarget(metrics);
+    renderActivityHeatmap(metrics);
     renderRoadmap(metrics);
     renderChecklist(metrics);
   }
@@ -1590,6 +1801,21 @@
   });
 
   els.undoActionBtn.addEventListener('click', applyUndo);
+
+  els.activityTodayRing.addEventListener('click', () => {
+    const dailyCard = document.querySelector('.daily-card');
+    if (dailyCard) dailyCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  els.activityEditTitleBtn.addEventListener('click', () => {
+    const next = prompt('Rename activity card:', state.activityTitle || 'the-odin-project-daily-task');
+    if (next === null) return;
+    const trimmed = next.trim().slice(0, 60);
+    if (!trimmed) return;
+    state.activityTitle = trimmed;
+    saveState();
+    renderAll();
+  });
 
   els.undoDismissBtn.addEventListener('click', () => {
     undoStack.length = 0;

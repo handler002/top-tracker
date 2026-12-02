@@ -132,6 +132,66 @@
       <p class="daily-footnote" id="daily-footnote"></p>
     </section>
 
+    <section class="card activity-card" aria-label="Daily study activity heatmap">
+      <div class="activity-header">
+        <div class="activity-title-row">
+          <button
+            type="button"
+            class="activity-today-ring"
+            id="activity-today-ring"
+            title="Jump to Today's Daily Target"
+            aria-label="Today's study goal status"
+          ></button>
+          <span class="activity-icon" aria-hidden="true">📖</span>
+          <div>
+            <div class="activity-name-line">
+              <strong class="activity-title" id="activity-title">the-odin-project-daily-task</strong>
+              <button
+                type="button"
+                class="activity-edit-btn"
+                id="activity-edit-title-btn"
+                title="Rename tracker card"
+                aria-label="Rename tracker card"
+              >✎</button>
+            </div>
+            <div class="activity-badges">
+              <span class="activity-pill activity-pill-streak" id="activity-streak">No streak</span>
+              <span class="activity-pill" id="activity-best">Best: 0</span>
+              <span class="activity-pill" id="activity-rate">0%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="heatmap-scroll">
+        <div class="heatmap-wrap" id="heatmap-wrap">
+          <div class="heatmap-tooltip" id="heatmap-tooltip" hidden></div>
+          <div class="heatmap-months" id="heatmap-months" aria-hidden="true"></div>
+          <div class="heatmap-body">
+            <div class="heatmap-days" aria-hidden="true">
+              <span>Sun</span>
+              <span>Mon</span>
+              <span>Tue</span>
+              <span>Wed</span>
+              <span>Thu</span>
+              <span>Fri</span>
+              <span>Sat</span>
+            </div>
+            <div class="heatmap-grid" id="heatmap-grid" role="grid" aria-label="53-week study activity"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="heatmap-legend" aria-hidden="true">
+        <span>Less</span>
+        <span class="heatmap-cell level-0"></span>
+        <span class="heatmap-cell level-1"></span>
+        <span class="heatmap-cell level-2"></span>
+        <span class="heatmap-cell level-3"></span>
+        <span>More</span>
+      </div>
+    </section>
+
     <section class="card" aria-label="Course roadmap">
       <div class="section-header">
         <h2>Course Roadmap</h2>
